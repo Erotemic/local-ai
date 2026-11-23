@@ -38,6 +38,16 @@ From this repository's root:
 ./breeze.sh status
 ```
 
+Switch quickly between GPU 0 and GPUs 0+1:
+
+```bash
+./breeze.sh single   # Free Breeze's GPU 1 worker for a language model
+./breeze.sh dual     # Use both cards for concurrent TTS generation
+```
+
+The choice is saved after readiness succeeds. Existing inference settings and
+other services are preserved. Add `--dry-run` to either command to preview it.
+
 The [Breeze GPU guide](services/tts/docs/breeze-dual-gpu.md) covers GPU
 selection through `TTS_BREEZE_GPUS=0`, `0,1`, or an explicit N-GPU list,
 optional fast inference, and operation. Independent replicas serve concurrent work behind your existing Breeze endpoint;

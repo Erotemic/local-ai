@@ -17,6 +17,12 @@ selection directly.
 
 ## Breeze GPU selection
 
+From the repository root, `./breeze.sh single` switches to GPU 0 and
+`./breeze.sh dual` switches to GPUs 0 and 1, saving the choice after readiness
+succeeds. Other services and the existing fast-mode setting are preserved.
+Use `single` when GPU 1 is needed by a language model; stop that model before
+`dual` if its VRAM is needed by Breeze. Add `--dry-run` to preview either switch.
+
 Use `./breeze.sh setup` then `./breeze.sh start` from the `local-ai` root.
 Set `TTS_BREEZE_GPUS` in `services/tts/.env`: `0` selects one GPU, `0,1`
 selects two, and `0,1,2,3` selects four. The same start command serves one replica

@@ -2,7 +2,8 @@
 """Render and operate the Breeze replica pool selected by TTS_BREEZE_GPUS.
 
 Compose configuration is rendered in memory. Start never writes configuration,
-builds images, provisions models, or changes the saved GPU selection.
+builds images, provisions models, or changes the saved GPU selection. The explicit
+switch command saves its GPU choice only after startup succeeds.
 """
 from copy import deepcopy
 import json
@@ -154,13 +155,58 @@ def migrate(path):
         temporary.replace(path)
 
 
-def main(args=None):
+def save_gpu_selection(path, selected):
+    """Update only the explicit GPU choice, retaining private settings and mode."""
+    import tempfile
+    selected = ','.join(map(str, gpu_list(selected)))
+    original = path.read_text()
+    lines, replaced = [], False
+    for line in original.splitlines():
+        if re.match(r'^\s*(?:export\s+)?TTS_BREEZE_GPUS\s*=', line):
+            if not replaced:
+                lines.append('TTS_BREEZE_GPUS=' + selected)
+                replaced = True
+        else:
+            lines.append(line)
+    if not replaced:
+        lines.append('TTS_BREEZE_GPUS=' + selected)
+    updated = '\n'.join(lines) + '\n'
+    if updated == original:
+        return
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as stream:
+            temporary = Path(stream.name)
+            stream.write(updated)
+        temporary.chmod(path.stat().st_mode & 0o777)
+        temporary.replace(path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+def main(args=None, *, env=None):
     args=list(sys.argv[1:] if args is None else args)
     action=args.pop(0) if args else 'config'
     if action=='migrate':
         migrate(SERVICE/'.env')
         return
-    env=environment()
+    env=environment() if env is None else env
+    if action=='switch':
+        if not args or args[0] not in ('single','dual') or args[1:] not in ([],['--dry-run']):
+            raise ValueError('Use ./breeze.sh single|dual [--dry-run]')
+        selected = '0' if args[0]=='single' else '0,1'
+        target = {**env, 'TTS_BREEZE_GPUS': selected}
+        if args[1:]==['--dry-run']:
+            summary(target)
+            compose(render(env=target), ['config','--quiet'], target)
+            print(f'Dry run: would switch Breeze to GPUs {selected} and save TTS_BREEZE_GPUS={selected}; other services stay running. No services or settings changed.')
+            return
+        print(f'Switching Breeze to GPUs {selected}. Unchanged workers stay; the gateway reloads. Removed workers lose unfinished jobs.', flush=True)
+        main(['start'], env=target)
+        save_gpu_selection(SERVICE/'.env', selected)
+        print(f'Saved TTS_BREEZE_GPUS={selected}; ./breeze.sh start will reuse this selection.', flush=True)
+        return
     if action=='stop':
         if env.get('TTS_BREEZE_GPUS'):
             summary(env)

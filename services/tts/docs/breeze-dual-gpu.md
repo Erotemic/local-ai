@@ -105,6 +105,39 @@ startup requires all replicas to be healthy.
 
 ## Operation and changing GPU selection
 
+For the common case of sharing GPU 1 with a language model, use these commands
+from the repository root:
+
+```bash
+./breeze.sh single   # Breeze on GPU 0; release Breeze's GPU 1 worker for an LLM
+./breeze.sh dual     # Breeze on GPUs 0 and 1 for concurrent generation
+```
+
+These shortcuts apply `TTS_BREEZE_GPUS=0` or `0,1`, wait for all selected workers
+to become ready, then save only that GPU setting to `services/tts/.env`. A later
+`./breeze.sh start` reuses it. Existing ports, references, models and
+`TTS_BREEZE_FAST` are retained. Other TTS backends and language-model services
+are left running. Before switching to dual, release enough VRAM on GPU 1 for
+the second Breeze replica; the shortcut does not stop the language model.
+
+An unchanged GPU 0 worker is reused when adding or removing GPU 1. The gateway
+reloads at the same client URL, which can briefly interrupt requests. Removing
+GPU 1 interrupts unfinished generation on that worker; let important jobs finish
+before switching. Cached lecture audio is outside this service and is retained.
+The shortcuts never build images, download models or run setup. A failed
+preflight leaves services and the saved selection intact; a later startup failure
+does not save the new selection but can leave a partially applied runtime change.
+Use `./breeze.sh status` to inspect the actual containers in that case.
+
+To validate the target Compose configuration without changing services or files:
+
+```bash
+./breeze.sh single --dry-run
+./breeze.sh dual --dry-run
+```
+
+This preview does not test available VRAM or model readiness.
+
 ```bash
 ./breeze.sh config   # Selected GPU list, count, and fast mode
 ./breeze.sh logs     # Follow configured workers and gateway
@@ -112,8 +145,9 @@ startup requires all replicas to be healthy.
 ./breeze.sh stop     # Stop all Breeze containers; preserve stored files
 ```
 
-Edit `TTS_BREEZE_GPUS` and run the same `./breeze.sh start` command to change
-capacity. GPU IDs need not be contiguous. No separate single/dual mode exists.
+For arbitrary GPU lists, edit `TTS_BREEZE_GPUS` and run the same
+`./breeze.sh start` command to change capacity. GPU IDs need not be contiguous;
+the single/dual shortcuts use this same replica-pool implementation.
 Start stops other TTS backends to release GPU memory; `--keep-running` preserves
 them if there is sufficient memory. Removed workers are stopped. Adding a GPU
 keeps existing workers when their configuration is unchanged. Removing a GPU or
