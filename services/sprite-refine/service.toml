@@ -1,0 +1,20 @@
+[service]
+name = "sprite-refine"
+display_name = "Sprite Refinement"
+description = "Geometry-preserving, offline sprite-sheet appearance experiments via the local ComfyUI service."
+compose_service = "sprite-refine"
+compose_build_target = "sprite-refine"
+bind_var = "LOCAL_AI_BIND_ADDRESS"
+port_var = "SPRITE_REFINE_PORT"
+
+[config]
+required = ["LOCAL_AI_SERVICE_ROOT", "LOCAL_AI_BIND_ADDRESS", "SPRITE_REFINE_DATA_ROOT", "SPRITE_REFINE_PORT", "SPRITE_REFINE_IMAGE", "SPRITE_REFINE_COMFY_URL", "SPRITE_REFINE_TIMEOUT", "SPRITE_REFINE_SDXL_CHECKPOINT", "SPRITE_REFINE_CANNY_MODEL", "SPRITE_REFINE_H3_MODEL", "SPRITE_REFINE_H3_CLIP", "SPRITE_REFINE_H3_VAE", "SPRITE_REFINE_UID", "SPRITE_REFINE_GID"]
+
+[defaults]
+SPRITE_REFINE_DATA_ROOT = "{LOCAL_AI_SERVICE_ROOT}/sprite-refine"
+
+[[directories]]
+label = "Sprite refinement jobs"
+path = "{SPRITE_REFINE_DATA_ROOT}/jobs"
+role = "Source, raw model output, geometry-locked result, workflow and metrics"
+retention = "User-managed experimental artifacts"

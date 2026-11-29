@@ -52,6 +52,10 @@ Current declared repositories include:
         └── background_removal/
 ```
 
+The optional sprite-refine SDXL bundles also use the canonical repositories
+`stabilityai/stable-diffusion-xl-base-1.0/` and
+`diffusers/controlnet-canny-sdxl-1.0/`.
+
 These weights are reconstructible from their upstream repositories. Back them up
 only if avoiding a future redownload is valuable.
 
@@ -76,6 +80,9 @@ Concrete layout:
 │   └── cache/
 │       ├── huggingface/     # disposable
 │       └── torch/           # disposable
+│
+├── sprite-refine/
+│   └── jobs/                # input, candidate art, metadata and diagnostics
 │
 ├── ace-step/
 │   ├── models/              # explicit ACE-Step checkpoints; reconstructible

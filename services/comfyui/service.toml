@@ -144,3 +144,27 @@ check_files = [
 # Its directory is already registered in extra_model_paths.yaml.
 [models.alternate_files]
 "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors" = "{HF_REPOS_ROOT}/Comfy-Org/MiniMax-H3/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"
+
+[[models]]
+name = "sprite-sdxl"
+label = "SDXL 1.0 base checkpoint for sprite refinement"
+required = false
+source = "huggingface"
+source_label = "hf://stabilityai/stable-diffusion-xl-base-1.0"
+repository = "stabilityai/stable-diffusion-xl-base-1.0"
+destination = "{HF_REPOS_ROOT}/stabilityai/stable-diffusion-xl-base-1.0"
+container_path = "/models/hf/stabilityai/stable-diffusion-xl-base-1.0"
+include = ["sd_xl_base_1.0.safetensors"]
+check_files = ["sd_xl_base_1.0.safetensors"]
+
+[[models]]
+name = "sprite-sdxl-canny"
+label = "SDXL Canny ControlNet FP16"
+required = false
+source = "huggingface"
+source_label = "hf://diffusers/controlnet-canny-sdxl-1.0"
+repository = "diffusers/controlnet-canny-sdxl-1.0"
+destination = "{HF_REPOS_ROOT}/diffusers/controlnet-canny-sdxl-1.0"
+container_path = "/models/hf/diffusers/controlnet-canny-sdxl-1.0"
+include = ["diffusion_pytorch_model.fp16.safetensors"]
+check_files = ["diffusion_pytorch_model.fp16.safetensors"]

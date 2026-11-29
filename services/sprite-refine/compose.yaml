@@ -1,0 +1,30 @@
+services:
+  sprite-refine:
+    container_name: sprite-refine
+    image: ${SPRITE_REFINE_IMAGE:-local/sprite-refine:1}
+    build:
+      context: .
+    pull_policy: never
+    restart: unless-stopped
+    # Linux Docker: the existing ComfyUI listener is on host loopback.
+    # No GPU or ComfyUI filesystem is mounted into this service.
+    network_mode: host
+    user: "${SPRITE_REFINE_UID:-1000}:${SPRITE_REFINE_GID:-1000}"
+    environment:
+      SPRITE_REFINE_BIND: ${LOCAL_AI_BIND_ADDRESS:-127.0.0.1}
+      SPRITE_REFINE_PORT: ${SPRITE_REFINE_PORT:-8189}
+      SPRITE_REFINE_COMFY_URL: ${SPRITE_REFINE_COMFY_URL:-http://127.0.0.1:8188}
+      SPRITE_REFINE_TIMEOUT: ${SPRITE_REFINE_TIMEOUT:-3600}
+      SPRITE_REFINE_SDXL_CHECKPOINT: ${SPRITE_REFINE_SDXL_CHECKPOINT:-sd_xl_base_1.0.safetensors}
+      SPRITE_REFINE_CANNY_MODEL: ${SPRITE_REFINE_CANNY_MODEL:-diffusion_pytorch_model.fp16.safetensors}
+      SPRITE_REFINE_H3_MODEL: ${SPRITE_REFINE_H3_MODEL:-minimax_h3_image_pruned_int8_convrot.safetensors}
+      SPRITE_REFINE_H3_CLIP: ${SPRITE_REFINE_H3_CLIP:-qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors}
+      SPRITE_REFINE_H3_VAE: ${SPRITE_REFINE_H3_VAE:-minimax_h3_image_vae_fp16.safetensors}
+      SPRITE_REFINE_JOBS: /jobs
+    volumes:
+      - ${SPRITE_REFINE_DATA_ROOT:-/data/services/local-ai/sprite-refine}/jobs:/jobs:rw
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,urllib.request; urllib.request.urlopen('http://'+('127.0.0.1' if os.environ['SPRITE_REFINE_BIND']=='0.0.0.0' else os.environ['SPRITE_REFINE_BIND'])+':'+os.environ['SPRITE_REFINE_PORT']+'/health',timeout=5)"]
+      interval: 30s
+      timeout: 8s
+      retries: 3

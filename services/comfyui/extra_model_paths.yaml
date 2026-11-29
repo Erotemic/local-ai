@@ -12,3 +12,11 @@ minimax_h3_image:
   diffusion_models: diffusion_models
   text_encoders: text_encoders
   vae: vae
+
+sprite_sdxl:
+  base_path: /models/hf/stabilityai/stable-diffusion-xl-base-1.0
+  checkpoints: .
+
+sprite_sdxl_canny:
+  base_path: /models/hf/diffusers/controlnet-canny-sdxl-1.0
+  controlnet: .

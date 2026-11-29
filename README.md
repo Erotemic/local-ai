@@ -15,6 +15,7 @@ helper makes first-run configuration and persistent storage explicit.
 | Service | Purpose | Default UI/API |
 | --- | --- | --- |
 | `comfyui` | General ComfyUI installation; model bundles are optional | `http://127.0.0.1:8188` |
+| [`sprite-refine`](services/sprite-refine/README.md) | Geometry-preserving sprite-sheet refinement via ComfyUI | `http://127.0.0.1:8189` |
 | `ace-step` | ACE-Step music/audio generation | `http://127.0.0.1:7860` |
 | `triposplat` | Single-image 3D Gaussian reconstruction | `http://127.0.0.1:7861` |
 | `tts` | Local TTS: quantized Qwen plus GPU/CPU Kokoro choices | `http://127.0.0.1:11437` |

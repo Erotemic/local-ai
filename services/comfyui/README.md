@@ -40,6 +40,8 @@ Available now:
 ```text
 minimax-h3           (video)
 minimax-h3-image     (text-to-image and reference editing)
+sprite-sdxl          (SDXL base, sprite-refine baseline)
+sprite-sdxl-canny    (SDXL Canny ControlNet for sprite-refine)
 ```
 
 Select the desired bundle while editing `.env`:
@@ -75,6 +77,10 @@ Low-level maintenance commands, after setup has initialized configuration:
 ./scripts/check_minimax_h3_image_comfy.sh
 ./scripts/download_minimax_h3_image_comfy.sh
 ```
+
+For offline sprite-sheet and SVG refinement, see the
+[sprite-refine service](../sprite-refine/README.md). It uses these optional
+SDXL bundles or the existing H3 Image bundle through the ComfyUI HTTP API.
 
 ## GPU selection
 
