@@ -13,7 +13,8 @@ import xml.etree.ElementTree as ET
 from urllib.parse import urlsplit, urlunsplit
 
 from guest_probe import models, safe_url, capabilities
-from preferences import desired_preferences, differences, PACKAGE_VERSIONS, MIN_PI_VERSION
+from preferences import (desired_preferences, differences, effort_verified,
+                         PACKAGE_VERSIONS, MIN_PI_VERSION, THINKING_LEVELS)
 
 HERE = Path(__file__).resolve().parent
 PACKAGES = tuple(PACKAGE_VERSIONS)
@@ -243,12 +244,27 @@ def ssh_argv(args, vm, report):
     return argv + ['--', target]
 
 
+def compaction_override(args):
+    return {name: value for name, value in (
+        ('reserveTokens', getattr(args, 'compaction_reserve', None)),
+        ('keepRecentTokens', getattr(args, 'keep_recent_tokens', None)),
+    ) if value is not None}
+
+
+def token_count(value):
+    count = int(value)
+    if not 0 <= count < 2**53:
+        raise argparse.ArgumentTypeError('expected a non-negative JavaScript-safe integer')
+    return count
+
+
 def inspect_pi(args, vm, url, key, report):
     if args.skip_guest:
         report['notes'].append('Guest checks skipped by request.')
         return
     payload = {'url': url, 'key': key, 'timeout': args.timeout, 'provider': args.provider,
                'model': args.model, 'preferences': desired_preferences(BASELINE, args.provider, args.model, getattr(args, 'effort', None)),
+               'compaction_override': compaction_override(args),
                'package_names': list(PACKAGE_VERSIONS), 'subagent_config': SUBAGENT_CONFIG}
     script = (HERE / 'guest_probe.py').read_text()
     argv = ssh_argv(args, vm, report) + ['python3 -B -c ' + shlex.quote(script)]
@@ -304,7 +320,9 @@ def inspect_pi(args, vm, url, key, report):
     report['selected_model'] = model
     if args.model and args.model != guest['defaultModel']:
         changes.append('Set pi defaultModel to ' + args.model + '.')
-    preferences = desired_preferences(BASELINE, provider, model, getattr(args, 'effort', None))
+    preferences = desired_preferences(
+        BASELINE, provider, model, getattr(args, 'effort', None),
+        compaction_override=compaction_override(args))
     report['desired_preferences'] = preferences
     for path, value in differences(guest.get('preferences', {}), preferences):
         if path not in ('theme', 'defaultProvider', 'defaultModel'):
@@ -333,7 +351,12 @@ def build_parser():
     parser.add_argument('--ssh-target', help='Existing SSH alias or user@address; no SSH configuration is created')
     parser.add_argument('--provider', help='Pi provider to inspect; default: existing default/only provider')
     parser.add_argument('--model', help='Desired model; default: preserve guest selection')
-    parser.add_argument('--effort', choices=('low', 'medium', 'xhigh'), help='Startup effort; default: medium from preferences.json')
+    parser.add_argument('--effort', choices=THINKING_LEVELS,
+                        help='Concrete Pi startup level; default: medium from preferences.json. Use xhigh for Qwen4, not the adaptive /effort max alias.')
+    parser.add_argument('--compaction-reserve', type=token_count,
+                        help='Selected provider/model compaction reserve; omitted preserves existing setting')
+    parser.add_argument('--keep-recent-tokens', type=token_count,
+                        help='Selected provider/model recent-token retention; omitted preserves existing setting')
     parser.add_argument('--skip-guest', action='store_true')
     parser.add_argument('--timeout', type=int, default=10, help='Per-command/network timeout in seconds')
     parser.add_argument('--json', action='store_true', help='Print a shareable report with credentials omitted')
@@ -368,8 +391,24 @@ def collect(args):
     if url and key and model:
         report['model_capabilities'] = capabilities(url, key, args.timeout, model)
         effort = args.effort or BASELINE['defaultThinkingLevel']
-        if effort not in report['model_capabilities']['reasoning_effort_levels'] or not report['model_capabilities'].get('supports_reasoning'):
+        if not effort_verified(report['model_capabilities'], effort):
             report['warnings'].append('Gateway metadata does not confirm requested effort ' + effort + '. Setup can save the local preference, but pi may hide or clamp it until gateway reasoning metadata is corrected; runtime support is unverified.')
+        # A read-only, advisory budget check: these are gateway declarations,
+        # not a runtime generation test, and project settings can override them.
+        current = report.get('pi', {}).get('compaction', {}).get('effective')
+        if current is not None or compaction_override(args):
+            budgets = {'reserveTokens': 16384, 'keepRecentTokens': 20000,
+                       **(current or {}), **compaction_override(args)}
+            report['proposed_compaction'] = budgets
+            context = report['model_capabilities'].get('max_input_tokens')
+            output = report['model_capabilities'].get('max_output_tokens')
+            reserve = budgets['reserveTokens']
+            if output is not None and reserve < output:
+                report['warnings'].append(f'Compaction reserve {reserve} is smaller than advertised max output {output}; long prompts may leave insufficient generation headroom.')
+            if context is not None and reserve >= context:
+                report['warnings'].append(f'Compaction reserve {reserve} meets or exceeds advertised context {context}; choose a smaller reserve.')
+            if context is not None and reserve + budgets['keepRecentTokens'] >= context:
+                report['warnings'].append('Compaction reserve plus retained recent tokens meets or exceeds the advertised context window.')
     return report, url, key
 
 
@@ -383,7 +422,7 @@ def main():
         print(json.dumps(report, indent=2))
     else:
         print('Pi host doctor — read only; no configuration changes or generation requests')
-        for name in ('aivm_executable', 'infer_stack_executable', 'aivm', 'infer_stack', 'live_network', 'network_drift', 'endpoint_source', 'connection', 'listeners', 'ssh_target', 'ssh_address_source', 'host_gateway', 'pi'):
+        for name in ('aivm_executable', 'infer_stack_executable', 'aivm', 'infer_stack', 'live_network', 'network_drift', 'endpoint_source', 'connection', 'listeners', 'ssh_target', 'ssh_address_source', 'host_gateway', 'pi', 'model_capabilities', 'proposed_compaction'):
             if name in report:
                 print('\n' + name + ':')
                 print(json.dumps(report[name], indent=2))

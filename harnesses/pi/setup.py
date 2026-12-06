@@ -5,6 +5,7 @@ import shlex
 import sys
 
 import doctor
+from preferences import effort_verified
 
 
 def remote_source():
@@ -65,9 +66,13 @@ def main():
         return 1
     result['effort'] = {
         'requested': effort,
-        'metadata_verified': effort in levels and bool(report.get('model_capabilities', {}).get('supports_reasoning')),
+        'metadata_verified': effort_verified(report.get('model_capabilities', {}), effort),
         'advertised_levels': levels,
     }
+    if 'model_capabilities' in report:
+        result['model_capabilities'] = report['model_capabilities']
+    if 'proposed_compaction' in report:
+        result['proposed_compaction'] = report['proposed_compaction']
     result['warnings'] = report.get('warnings', [])
     print(json.dumps(result, indent=2))
     if code or result.get('status') != 'ok':

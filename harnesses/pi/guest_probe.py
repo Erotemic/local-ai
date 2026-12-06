@@ -63,19 +63,51 @@ def capabilities(url, key, timeout, model):
         entries = data.get('data') if isinstance(data, dict) else None
         if not isinstance(entries, list):
             continue
+        infos = []
         for entry in entries:
-            if not isinstance(entry, dict):
-                continue
-            if entry.get('model_name') != model:
-                continue
-            info = entry.get('model_info') or {}
-            if not isinstance(info, dict):
-                continue
+            if isinstance(entry, dict) and entry.get('model_name') == model:
+                info = entry.get('model_info')
+                infos.append(info if isinstance(info, dict) else {})
+        if not infos:
+            continue
+        # Dynamic routing can expose several backers for an alias. Do not
+        # advertise a capability as verified if it is missing from a backer.
+        allowed = ('none', 'off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max')
+        per_route = []
+        for info in infos:
             levels = info.get('reasoning_effort_levels')
-            return {'status': 'ok', 'model': model,
-                    'reasoning_effort_levels': [level for level in levels if level in ('low', 'medium', 'high', 'minimal', 'xhigh', 'max', 'off')] if isinstance(levels, list) else [],
-                    'supports_reasoning': info.get('supports_reasoning') is True}
-    return {'status': 'effort metadata unavailable', 'model': model, 'reasoning_effort_levels': []}
+            per_route.append(tuple(v for v in allowed if isinstance(levels, list) and v in levels))
+        def limit(field):
+            values = [info.get(field) for info in infos]
+            if all(type(v) is int and v > 0 for v in values):
+                return min(values)
+            return None
+        return {'status': 'ok', 'model': model,
+                'reasoning_effort_levels': [v for v in allowed if all(v in row for row in per_route)],
+                'supports_reasoning': all(info.get('supports_reasoning') is True for info in infos),
+                'max_input_tokens': limit('max_input_tokens'),
+                'max_output_tokens': limit('max_output_tokens')}
+    return {'status': 'model metadata unavailable', 'model': model,
+            'reasoning_effort_levels': [], 'max_input_tokens': None,
+            'max_output_tokens': None}
+
+
+def compaction_settings(settings, model_key):
+    """Report only the selected model's agent-directory compaction settings."""
+    raw = settings.get('compaction')
+    raw = raw if isinstance(raw, dict) else {}
+    overrides = raw.get('modelOverrides')
+    override = overrides.get(model_key, {}) if isinstance(overrides, dict) else {}
+    override = override if isinstance(override, dict) else {}
+    fields = ('reserveTokens', 'keepRecentTokens')
+    def selected_numbers(obj):
+        return {k: obj[k] for k in fields if type(obj.get(k)) is int and 0 <= obj[k] < 2**53}
+    ordinary = selected_numbers(raw)
+    specific = selected_numbers(override)
+    return {'enabled': raw.get('enabled', True) is not False,
+            'model_key': model_key, 'ordinary': ordinary, 'override': specific,
+            'effective': {'reserveTokens': 16384, 'keepRecentTokens': 20000,
+                          **ordinary, **specific}}
 
 
 def safe_url(value):
@@ -144,6 +176,9 @@ def inspect_guest(payload):
         level = desired['defaultThinkingLevel']
         desired['modelThinkingLevels'] = {model_key: level}
         desired['pi-effort'] = {'modelEffort': {model_key: level}}
+        if payload.get('compaction_override'):
+            overrides = desired.setdefault('compaction', {}).setdefault('modelOverrides', {})
+            overrides.setdefault(model_key, {}).update(payload['compaction_override'])
     def selected(current, template):
         return {name: selected(current.get(name, {}) if isinstance(current.get(name), dict) else {}, value)
                 if isinstance(value, dict) else current.get(name)
@@ -165,6 +200,7 @@ def inspect_guest(payload):
         'credential_matches': key == payload['key'] if key and payload['key'] else None,
         'default_routes': default_routes(),
         'preferences': selected(settings, desired),
+        'compaction': compaction_settings(settings, provider + '/' + model if model else None),
         'subagent_config': selected(subagent_config, payload.get('subagent_config', {})),
         'subagent_config_revision': hashlib.sha256(subagent_bytes).hexdigest(),
         'package_versions': {},

@@ -180,6 +180,57 @@ The setting names and effort behavior are documented in the upstream
 [pi settings reference](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/settings.md)
 and [pi-effort documentation](https://pi.dev/packages/pi-effort).
 
+## Configure model-specific generation headroom
+
+For a long-context Qwen deployment that advertises a 32K completion ceiling,
+choose the supported concrete `high` reasoning level and reserve enough space
+for that completion plus additional headroom. Preview before applying:
+
+```bash
+./harnesses/pi/setup.sh \
+  --provider litellm-namek \
+  --model qwen4-35b-a3b-unsloth-iq4-xs-256k-eager \
+  --effort high --compaction-reserve 49152 --keep-recent-tokens 20000 --dry-run
+
+./harnesses/pi/setup.sh \
+  --provider litellm-namek \
+  --model qwen4-35b-a3b-unsloth-iq4-xs-256k-eager \
+  --effort high --compaction-reserve 49152 --keep-recent-tokens 20000
+```
+
+The optional token flags write only the selected `provider/model` entry of
+`compaction.modelOverrides` (requires a Pi release supporting that setting).
+An omitted token flag preserves the corresponding existing override, and other
+models' overrides and the ordinary compaction token settings are preserved.
+For a 262144-token context, a 49152-token reserve starts compaction at roughly
+81.25% utilization. These are starting parameters for an experiment, not a
+claim that generation will fit or that this configuration fixes all truncation.
+The recipe's existing startup and subagent effort policy still applies.
+
+`--effort` accepts concrete Pi settings levels (`off`, `minimal`, `low`,
+`medium`, `high`, `xhigh`, `max`). Choose an advertised native level: Qwen4's
+`none, low, high, xhigh` does not establish `medium` or literal `max` support.
+Pi's interactive `/effort min` and `/effort max` can be adaptive aliases;
+the setup CLI intentionally stores concrete settings instead. Use `off` to
+request Pi's no-thinking level (which may correspond to wire `none`).
+
+The doctor now includes the gateway's advertised `max_input_tokens`,
+`max_output_tokens`, and native reasoning levels, the selected model's
+agent-directory compaction settings and the proposed merged budgets. If a
+route omits a limit, the report marks it unknown rather than inventing one.
+With several backers for an alias, the report uses common native levels and
+the smallest limit when all backers declare it. The doctor warns about an
+insufficient reserve; it does not execute inference, examine a project's
+local `.pi/settings.json`, or establish how Pi or the inference backend
+actually enforces the limits. See the
+[Pi compaction documentation](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/compaction.md).
+
+After setup, restart Pi, refresh model metadata and check `pi --list-models
+qwen4`. Resume the existing session/goal rather than creating a new goal.
+If needed, compact the existing session before resuming. The installed Pi
+release's settings schema and live behavior are authoritative; the doctor
+reports settings, not proof of their runtime application.
+
 ## Read-only behavior and limits
 
 The doctor does not provision software, generate tokens, start VMs, change

@@ -13,7 +13,20 @@ PACKAGE_VERSIONS = {
 MIN_PI_VERSION = (1, 4, 0)  # Recipe-tested baseline, not a claim about upstream minimums.
 
 
-def desired_preferences(baseline, provider, model, effort=None):
+# Concrete Pi settings values, not pi-effort's adaptive slash-command aliases.
+THINKING_LEVELS = ('off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max')
+
+
+def effort_verified(capabilities, level):
+    """Compare Pi's concrete level with advertised wire-level metadata."""
+    levels = capabilities.get('reasoning_effort_levels', [])
+    if level == 'off':
+        return 'none' in levels or 'off' in levels
+    return bool(capabilities.get('supports_reasoning')) and level in levels
+
+
+def desired_preferences(baseline, provider, model, effort=None, *,
+                        compaction_override=None):
     result = copy.deepcopy(baseline)
     if provider:
         result['defaultProvider'] = provider
@@ -24,6 +37,9 @@ def desired_preferences(baseline, provider, model, effort=None):
             key = provider + '/' + model
             result['modelThinkingLevels'] = {key: level}
             result['pi-effort'] = {'modelEffort': {key: level}}
+            if compaction_override:
+                overrides = result.setdefault('compaction', {}).setdefault('modelOverrides', {})
+                overrides.setdefault(key, {}).update(compaction_override)
     if effort:
         result['defaultThinkingLevel'] = effort
     result.setdefault('subagents', {})['defaultThinking'] = result['defaultThinkingLevel']
