@@ -3,7 +3,19 @@
 Version-controlled recipes for local generative-AI services.
 
 For read-only diagnostics of a host's aivm/LiteLLM/pi connection, see the
-[pi host doctor](harnesses/pi/README.md).
+[pi host doctor](harnesses/pi/README.md). For a local Claude Code session,
+[configure the guest launcher](harnesses/claude/README.md) from the host:
+
+```bash
+./harnesses/claude/setup.sh --list-models
+./harnesses/claude/setup.sh --model YOUR-SERVED-ALIAS
+# In the VM, from any project directory:
+claude-local.sh
+```
+
+Run setup again with a different served alias to switch the launcher's model.
+The recipe queries the existing infer-stack deployment; it does not manage
+model leases or modify Pi settings.
 
 This repository is a collection of independently runnable local services, not an
 inference orchestration framework. Each service owns its Docker image, Compose

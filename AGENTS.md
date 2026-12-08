@@ -20,3 +20,9 @@ This repository stores reproducible local-service recipes. Keep it lightweight.
 - Cross-service data sharing uses an explicit workspace path.
 - Prefer warnings over hard failures for optional diagnostics.
 - Preserve working service behavior when reorganizing files.
+
+- Agent-harness recipes under `harnesses/` configure clients of existing
+  aivm/infer-stack deployments. Share connection discovery and transport
+  helpers, not harness-specific policy. Do not create a second serving or
+  VM lifecycle manager. Generated guest launchers and credentials are private
+  host/guest state, never tracked files.

@@ -12,6 +12,7 @@ RECIPE = Path(__file__).resolve().parents[1] / 'harnesses/pi'
 sys.path.insert(0, str(RECIPE))
 import doctor
 import guest_probe
+from common import gateway
 import guest_setup
 from preferences import desired_preferences, effort_verified, THINKING_LEVELS
 import test_pi_setup
@@ -80,8 +81,10 @@ def test_guest_probe_binds_override_to_inferred_provider_and_model():
         payload = {'provider': None, 'model': None, 'preferences': doctor.BASELINE,
                    'compaction_override': {'reserveTokens': 49152},
                    'url': None, 'key': None, 'timeout': 1}
+        before = json.dumps(payload, sort_keys=True)
         with patch.dict(guest_probe.os.environ, {'PI_CODING_AGENT_DIR': tmp}):
             result = guest_probe.inspect_guest(payload)
+        assert json.dumps(payload, sort_keys=True) == before
         assert result['preferences']['compaction']['modelOverrides'][KEY]['reserveTokens'] == 49152
         assert result['compaction']['effective']['reserveTokens'] == 49152
 
@@ -92,7 +95,7 @@ def test_metadata_reports_limits_and_native_effort_not_invented_medium():
     entries = [{'model_name': MODEL, 'model_info': info},
                {'model_name': 'other', 'model_info': {'max_output_tokens': 1}, 'api_key': 'SECRET'}]
     reply = {'status': 'ok', 'data': {'data': entries}}
-    with patch.object(guest_probe, 'gateway_json', return_value=reply):
+    with patch.object(gateway, 'gateway_json', return_value=reply):
         result = guest_probe.capabilities('http://host', 'SECRET', 1, MODEL)
     assert result['max_input_tokens'] == 262144
     assert result['max_output_tokens'] == 32768
@@ -101,10 +104,10 @@ def test_metadata_reports_limits_and_native_effort_not_invented_medium():
     assert effort_verified(result, 'off')
     assert 'SECRET' not in json.dumps(result)
     entries.append({'model_name': MODEL, 'model_info': dict(info, max_output_tokens=16384)})
-    with patch.object(guest_probe, 'gateway_json', return_value=reply):
+    with patch.object(gateway, 'gateway_json', return_value=reply):
         assert guest_probe.capabilities('http://host', 'SECRET', 1, MODEL)['max_output_tokens'] == 16384
     entries[-1]['model_info']['max_output_tokens'] = True
-    with patch.object(guest_probe, 'gateway_json', return_value=reply):
+    with patch.object(gateway, 'gateway_json', return_value=reply):
         assert guest_probe.capabilities('http://host', 'SECRET', 1, MODEL)['max_output_tokens'] is None
 
 

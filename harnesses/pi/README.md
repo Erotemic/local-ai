@@ -286,3 +286,7 @@ visible host listener, so `ss` alone does not establish reachability. The guest
 probe tests the proposed direct endpoint with infer-stack's key independently
 of existing pi settings, allowing network failures and settings drift to be
 reported separately. Failed queries leave the change preview incomplete.
+
+The read-only aivm and infer-stack probes and guest gateway queries now live
+in `harnesses/common/` so the [Claude Code recipe](../claude/README.md) can
+reuse them. Pi's setup flags, preference policy and package pins are unchanged.

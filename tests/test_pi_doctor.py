@@ -17,6 +17,7 @@ RECIPE = Path(__file__).resolve().parents[1] / 'harnesses/pi'
 sys.path.insert(0, str(RECIPE))
 import doctor
 import guest_probe
+from common import connection, gateway
 
 
 class PiDoctorTests(unittest.TestCase):
@@ -24,7 +25,7 @@ class PiDoctorTests(unittest.TestCase):
         vm = {'network': {'name': 'aivm-net'}}
         report = {'notes': [], 'warnings': []}
         xml = '<network><bridge name="virbr-aivm"/><ip address="10.77.0.1" netmask="255.255.255.0"/></network>'
-        with patch.object(doctor, 'run', side_effect=[(0, 'Active: yes\n'), (0, xml)]) as command:
+        with patch.object(connection, 'run', side_effect=[(0, 'Active: yes\n'), (0, xml)]) as command:
             live = doctor.query_live_network(SimpleNamespace(timeout=1), vm, report)
         self.assertEqual(live['gateway_ip'], '10.77.0.1')
         self.assertEqual(live['subnet_cidr'], '10.77.0.0/24')
@@ -35,7 +36,7 @@ class PiDoctorTests(unittest.TestCase):
               'cached_ip': '10.77.0.126', 'firewall': {'enabled': True, 'allow_tcp_endpoints': ['10.77.0.1:14042']}}
         report = {'notes': [], 'warnings': [], 'proposed_changes': []}
         doctor.check_network_drift(vm, None, report)
-        with patch.object(doctor, 'run', return_value=(1, '')):
+        with patch.object(connection, 'run', return_value=(1, '')):
             doctor.inspect_network(SimpleNamespace(timeout=1), vm, 'http://10.78.0.1:14042', report)
         self.assertFalse(report['connection']['preview_safe'])
         self.assertFalse(report['connection']['endpoint_preview_safe'])
@@ -48,7 +49,7 @@ class PiDoctorTests(unittest.TestCase):
         live = dict(vm['network'], bridge='virbr-aivm-net')
         report = {'warnings': [], 'notes': [], 'proposed_changes': []}
         doctor.check_network_drift(vm, live, report)
-        with patch.object(doctor, 'run', return_value=(1, '')):
+        with patch.object(connection, 'run', return_value=(1, '')):
             doctor.inspect_network(SimpleNamespace(timeout=1), vm, 'http://10.77.0.1:14042', report)
         self.assertTrue(report['network_drift'])
         self.assertEqual(report['endpoint_drift'], [])
@@ -118,7 +119,7 @@ class PiDoctorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'must-not-exist'
             code = 'import sys; from aivm_probe import deny_writes; sys.addaudithook(deny_writes); open(sys.argv[1], "w")'
-            proc = subprocess.run([sys.executable, '-B', '-c', code, str(path)], cwd=RECIPE, capture_output=True)
+            proc = subprocess.run([sys.executable, '-B', '-c', code, str(path)], cwd=RECIPE.parent / 'common', capture_output=True)
             self.assertNotEqual(proc.returncode, 0)
             self.assertFalse(path.exists())
 
@@ -127,7 +128,7 @@ class PiDoctorTests(unittest.TestCase):
             cli = Path(tmp) / 'infer-stack'
             target = Path(tmp) / 'must-not-exist'
             cli.write_text('try:\n open(' + repr(str(target)) + ', "w")\nexcept OSError:\n pass\nprint("incorrect-fallback-secret")\n')
-            proc = subprocess.run([sys.executable, '-B', str(RECIPE / 'stack_probe.py')], input=json.dumps([str(cli), 'LITELLM_MASTER_KEY']), text=True, capture_output=True)
+            proc = subprocess.run([sys.executable, '-B', str(RECIPE.parent / 'common/stack_probe.py')], input=json.dumps([str(cli), 'LITELLM_MASTER_KEY']), text=True, capture_output=True)
             self.assertEqual(proc.returncode, 76)
             self.assertEqual(proc.stdout, '')
             self.assertFalse(target.exists())
@@ -156,7 +157,7 @@ class PiDoctorTests(unittest.TestCase):
     def test_firewall_change_deduplicated_disabled_policy_preserved(self):
         vm = {'network': {'name': 'aivm-net'}, 'firewall': {'enabled': False, 'allow_tcp_endpoints': ['10.77.0.1:14042'], 'allow_tcp_ports': ['14042']}}
         report = {'warnings': [], 'notes': [], 'proposed_changes': []}
-        with patch.object(doctor, 'run', return_value=(1, '')):
+        with patch.object(connection, 'run', return_value=(1, '')):
             doctor.inspect_network(type('Args', (), {'timeout': 1})(), vm, 'http://10.77.0.1:14042', report)
         self.assertEqual(report['proposed_changes'], [])
         self.assertFalse(report['connection']['firewall_enabled'])

@@ -17,6 +17,7 @@ RECIPE = Path(__file__).resolve().parents[1] / 'harnesses/pi'
 sys.path.insert(0, str(RECIPE))
 import doctor
 import guest_probe
+from common import gateway
 import guest_setup
 import setup as pi_setup
 from preferences import desired_preferences, PACKAGE_VERSIONS
@@ -330,7 +331,7 @@ class PiSetupTests(unittest.TestCase):
 
     def test_capability_metadata_limits_effort_to_advertised_levels(self):
         reply = {'status': 'ok', 'data': {'data': [{'model_name': 'model', 'model_info': {'supports_reasoning': True, 'reasoning_effort_levels': ['low', 'medium', 'xhigh']}}]}}
-        with patch.object(guest_probe, 'gateway_json', return_value=reply):
+        with patch.object(gateway, 'gateway_json', return_value=reply):
             result = guest_probe.capabilities('http://127.0.0.1:14042', 'TEST-SECRET', 1, 'model')
         self.assertEqual(result['reasoning_effort_levels'], ['low', 'medium', 'xhigh'])
         self.assertNotIn('TEST-SECRET', json.dumps(result))
