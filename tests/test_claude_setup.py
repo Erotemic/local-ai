@@ -93,10 +93,35 @@ def test_installed_launcher_passes_exact_model_limits_and_arguments(tmp_path, gu
     for stale in ('ANTHROPIC_API_KEY', 'CLAUDE_CODE_USE_VERTEX', 'MAX_THINKING_TOKENS'):
         assert stale not in env
     assert info['cwd'] == str(tmp_path)
-    assert info['args'] == ['--resume', 'session with spaces', '-p', 'read theorem']
+    assert info['args'][0] == '--settings'
+    assert json.loads(info['args'][1]) == {'showThinkingSummaries': True, 'verbose': True}
+    assert info['args'][2:] == ['--resume', 'session with spaces', '-p', 'read theorem']
     assert not (tmp_path / 'DO-NOT-CREATE').exists()
     assert (previous / 'settings.json').read_text() == '{"preserve":true}'
     assert (pi / 'settings.json').read_text() == '{"unchanged":true}'
+
+
+
+@pytest.mark.parametrize('args, inject_defaults', [
+    ([], True),
+    (['--settings', '{"verbose":false}', '-p', 'hello'], False),
+    (['--settings=/tmp/settings with spaces.json', '-p', 'hello'], False),
+    (['--', '--settings'], True),
+])
+def test_launcher_display_defaults_and_explicit_override(tmp_path, guest_probe, args, inject_defaults):
+    fake_claude(tmp_path)
+    result = guest.apply(payload(), tmp_path)
+    assert result['status'] == 'ok'
+    proc = subprocess.run([result['launcher'], *args], cwd=tmp_path,
+                          check=True, capture_output=True, text=True)
+    actual = json.loads(proc.stdout)['args']
+    if inject_defaults:
+        assert actual[0] == '--settings'
+        assert json.loads(actual[1]) == {'showThinkingSummaries': True, 'verbose': True}
+        assert actual[2:] == args
+    else:
+        assert actual == args
+    assert not (tmp_path / '.claude-local/settings.json').exists()
 
 
 def test_model_switch_replaces_only_managed_script_and_preserves_local_history(tmp_path, guest_probe):

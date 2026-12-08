@@ -49,3 +49,10 @@ Do not guess an endpoint or parse infer-stack's internal secret files.
 The executable-entrypoint regression uses a mock installed CLI requiring
 real stdout file descriptors; this is a reproduced wrapper failure class,
 not a claim that it is the exact failure on the operator's machine.
+
+## Reasoning display defaults
+
+The user verified interactive reasoning display with Claude Code 2.1.339
+and the upgraded LiteLLM gateway. Supply the same settings in the managed
+launcher by default; an explicit `--settings` replaces them. Keep existing
+settings files untouched and cover argument forwarding in executable fixtures.

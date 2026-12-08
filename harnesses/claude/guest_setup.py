@@ -20,6 +20,7 @@ from common.gateway import count_tokens, default_routes, models
 
 MARKER = b'#!/usr/bin/env bash\n# Managed by local-ai/harnesses/claude.\n'
 TIERS = ('FABLE', 'OPUS', 'SONNET', 'HAIKU')
+DEFAULT_SETTINGS = {'showThinkingSummaries': True, 'verbose': True}
 # Do not inherit stale provider selection, authentication or budget settings.
 CLEAR = (
     'ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_CUSTOM_HEADERS',
@@ -67,7 +68,18 @@ def render_launcher(payload, home, executable):
     lines += ['export ' + name + '=' + shlex.quote(value) for name, value in env.items()]
     # Never change cwd, and forward ordinary CLI flags, prompts and --resume.
     # All values, including the token and executable path, are shell-quoted.
-    lines += ['mkdir -p -- "$CLAUDE_CONFIG_DIR"', 'exec ' + shlex.quote(str(executable)) + ' "$@"', '']
+    # Use the tested CLI settings without editing the user's settings files.
+    # An explicit --settings argument replaces the launcher defaults.
+    settings = shlex.quote(json.dumps(DEFAULT_SETTINGS, separators=(',', ':')))
+    lines += ['mkdir -p -- "$CLAUDE_CONFIG_DIR"',
+              'defaults=(--settings ' + settings + ')',
+              'for arg in "$@"; do',
+              '    case "$arg" in',
+              '        --) break ;;',
+              '        --settings|--settings=*) defaults=(); break ;;',
+              '    esac',
+              'done',
+              'exec ' + shlex.quote(str(executable)) + ' "${defaults[@]}" "$@"', '']
     return '\n'.join(lines).encode()
 
 

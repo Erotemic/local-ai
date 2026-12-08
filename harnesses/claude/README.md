@@ -43,8 +43,14 @@ claude-local.sh
 
 If `~/.local/bin` is not on your PATH, use `~/.local/bin/claude-local.sh`. The
 launcher forwards arguments unchanged, preserves the working directory, and
-works with the usual Claude Code flags (`-p`, `--resume`, etc.). Execute it;
-do not source it. No shell startup files are modified.
+works with the usual Claude Code flags (`-p`, `--resume`, etc.). It supplies
+`--settings '{"showThinkingSummaries":true,"verbose":true}'` by default so
+reasoning returned by the local gateway is visible in interactive sessions.
+An explicit `--settings` argument replaces these defaults, for example
+`claude-local.sh --settings '{"showThinkingSummaries":false,"verbose":false}'`.
+The launcher does not write settings files or change the model's reasoning
+budget. The display still depends on the gateway and client version.
+Execute it; do not source it. No shell startup files are modified.
 
 To switch models, run the same setup command on the **host** with a different
 served alias, then start a new Claude Code session in the VM. For example, if
