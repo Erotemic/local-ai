@@ -2,9 +2,9 @@
 
 Run the setup on the host that owns the existing aivm VM and infer-stack
 configuration. The guest does not need a local-ai checkout or infer-stack
-installation. Setup uses the same read-only host discovery and existing SSH
-access as the [Pi recipe](../pi/README.md), but has its own launcher and never
-reads or writes Pi settings.
+installation. Setup shares connection discovery and existing SSH access with
+the [Pi recipe](../pi/README.md), but has its own launcher and never reads or
+writes Pi settings.
 
 ## Quick start and switching models
 
@@ -64,8 +64,10 @@ rotating a gateway key, changing endpoint metadata, or changing VM networking.
 ## Source of each setting
 
 The host queries the installed infer-stack `env OPENAI_BASE_URL`,
-`env LITELLM_PORT` and `env LITELLM_MASTER_KEY` commands with the existing
-read-only guard. Authenticated `/v1/models` verifies the alias, and
+`env LITELLM_PORT` and `env LITELLM_MASTER_KEY` commands. Ordinary setup and
+`--list-models` invoke the installed CLI directly, including its own Python
+environment and entry point. Explicit `--dry-run` retains the stricter
+read-only guard shared with the Pi doctor. Authenticated `/v1/models` verifies the alias, and
 `/model/info` (or `/v1/model/info`) provides the advertised route limits.
 No inference catalog or secret file format is copied into local-ai.
 The same shared aivm helper selects the VM, inspects its configured and live
@@ -166,11 +168,25 @@ new serving runtime is installed by local-ai.
 Use `--ssh-target`, `--aivm-config`, `--aivm-python`, `--infer-stack-python`,
 or `--timeout` for the same connection overrides as the Pi recipe. If
 connection discovery fails, run setup with `--dry-run --json` to inspect the
-sanitized diagnostics. No network/firewall repair is attempted automatically.
+sanitized diagnostics. If an ordinary setup fails during `infer-stack env`,
+its report distinguishes command failure, empty output and extra output lines.
+Verify the public queries directly without printing the credential:
+
+```bash
+infer-stack env OPENAI_BASE_URL
+if infer-stack env LITELLM_MASTER_KEY >/dev/null; then
+    echo "Master key query succeeded"
+else
+    echo "Master key query failed"
+fi
+```
+
+If both direct queries fail, resolve the installed infer-stack configuration
+or executable first. No network/firewall repair is attempted automatically.
 
 ## Implementation boundary
 
-`harnesses/common/connection.py` holds shared host connection and guarded
+`harnesses/common/connection.py` holds shared host connection and CLI
 query mechanics; `gateway.py` contains the small standard-library gateway
 queries used on both host and guest. `aivm_probe.py` and `stack_probe.py` are the
 original guarded probes moved here for reuse. `guest_source` embeds the

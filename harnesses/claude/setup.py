@@ -60,7 +60,7 @@ def select_limit(metadata, field, override, warnings):
 
 def configure(args):
     report = {'status': 'blocked', 'warnings': [], 'notes': [], 'proposed_changes': []}
-    url, key = connection.query_stack(args, report)
+    url, key = connection.query_stack(args, report, guarded=args.dry_run)
     if not url or not key or report.get('host_gateway', {}).get('status') != 'ok':
         report['error'] = 'Cannot query infer-stack gateway. Run on its host with an existing reachable gateway.'
         return report

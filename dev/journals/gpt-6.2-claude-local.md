@@ -34,3 +34,18 @@ and the original Pi settings/diagnostic tests. No real gateway or aivm instance
 is reachable from this editing environment. Client install, native Messages
 streaming and actual runtime interpretation of settings remain to be checked
 on the user's VM.
+
+## 2026-12-08 — installed CLI discovery follow-up
+
+The first live `--list-models` invocation failed before gateway discovery:
+URL and master-key queries did not produce single values. The original Pi
+read-only wrapper re-executed the entry point with `runpy` and redirected
+stdio; it also suppressed exceptions, so the pasted output cannot establish
+the underlying exception. Normal Claude setup/listing now invokes the
+supported `infer-stack env KEY` command directly. Only explicit dry-run and
+existing Pi inspection retain the strict audit guard. Per-key safe statuses
+separate command errors, empty/multiline output and blocked operations.
+Do not guess an endpoint or parse infer-stack's internal secret files.
+The executable-entrypoint regression uses a mock installed CLI requiring
+real stdout file descriptors; this is a reproduced wrapper failure class,
+not a claim that it is the exact failure on the operator's machine.

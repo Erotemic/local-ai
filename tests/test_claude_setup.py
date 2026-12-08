@@ -187,7 +187,8 @@ def test_token_count_unavailable_is_advisory(tmp_path, guest_probe, monkeypatch)
 
 @pytest.fixture
 def host_probe(monkeypatch):
-    def stack(args, report):
+    def stack(args, report, *, guarded=True):
+        assert guarded == args.dry_run
         report['host_gateway'] = {'status': 'ok', 'models': [MODEL, SMALL]}
         return 'http://127.0.0.1:14042/v1', KEY
     def vm(args, report):
@@ -333,3 +334,68 @@ def test_output_limit_uses_known_minimum_with_unknown_tier():
     assert host.select_limit({'known': {'max_output_tokens': 16384}, 'unknown': {}},
                              'max_output_tokens', None, warnings) == 16384
     assert warnings
+
+
+def test_normal_gateway_discovery_uses_real_cli_entrypoint(tmp_path, monkeypatch):
+    # A console entry point is allowed to rely on real stdio file descriptors.
+    # The older runpy + StringIO guard cannot run this program, even though
+    # the supported env queries themselves are non-mutating.
+    cli = tmp_path / 'infer-stack'
+    cli.write_text('#!' + sys.executable + '\n'
+                   'import sys\n'
+                   'assert sys.stdout.fileno() >= 0\n'
+                   'assert len(sys.argv) == 3 and sys.argv[1] == "env"\n'
+                   'values = {"OPENAI_BASE_URL": "http://127.0.0.1:14042/v1", '
+                   '"LITELLM_PORT": "14042", "LITELLM_MASTER_KEY": ' + repr(KEY) + '}\n'
+                   'print(values[sys.argv[2]])\n')
+    cli.chmod(0o700)
+    monkeypatch.setattr(connection.shutil, 'which', lambda name: str(cli))
+    def model_list(url, key, timeout):
+        assert url == 'http://127.0.0.1:14042/v1' and key == KEY
+        return {'status': 'ok', 'models': [MODEL]}
+    monkeypatch.setattr(connection, 'models', model_list)
+    args = host.build_parser().parse_args(['--list-models'])
+    result = host.configure(args)
+    assert result['status'] == 'ok' and result['models'] == [MODEL]
+    assert result['infer_stack']['query_mode'] == 'installed CLI'
+    assert all(v == 'ok' for v in result['infer_stack']['query_status'].values())
+    assert KEY not in json.dumps(result)
+
+
+def test_gateway_query_failure_has_safe_specific_diagnostics(monkeypatch):
+    monkeypatch.setattr(connection.shutil, 'which', lambda name: '/installed/bin/infer-stack')
+    replies = {
+        'OPENAI_BASE_URL': (2, KEY),
+        'LITELLM_PORT': (0, KEY),
+        'LITELLM_MASTER_KEY': (0, 'noise\n' + KEY),
+    }
+    monkeypatch.setattr(connection, 'run', lambda argv, timeout: replies[argv[-1]])
+    result = host.configure(host.build_parser().parse_args(['--list-models']))
+    assert result['status'] == 'blocked'
+    assert result['infer_stack']['query_status'] == {
+        'OPENAI_BASE_URL': 'command failed (exit 2)',
+        'LITELLM_PORT': 'invalid port',
+        'LITELLM_MASTER_KEY': 'multiple output lines',
+    }
+    assert result['infer_stack']['port_query'] is None
+    assert KEY not in json.dumps(result)
+    assert not any('unsupported gateway URL' in w for w in result['warnings'])
+
+
+def test_explicit_dry_run_keeps_guard_and_discards_blocked_output(monkeypatch):
+    monkeypatch.setattr(connection.shutil, 'which', lambda name: '/installed/bin/infer-stack')
+    monkeypatch.setattr(connection, 'installed_python', lambda executable: sys.executable)
+    calls = []
+    def guarded(argv, timeout, data):
+        assert argv[:2] == [sys.executable, '-B']
+        assert Path(argv[2]).name == 'stack_probe.py'
+        executable, name = json.loads(data)
+        calls.append(name)
+        return 76, KEY
+    monkeypatch.setattr(connection, 'run', guarded)
+    result = host.configure(host.build_parser().parse_args(['--list-models', '--dry-run']))
+    assert result['status'] == 'blocked'
+    assert set(calls) == {'OPENAI_BASE_URL', 'LITELLM_PORT', 'LITELLM_MASTER_KEY'}
+    assert result['infer_stack']['query_mode'] == 'read-only guard'
+    assert not result['infer_stack']['key_available']
+    assert KEY not in json.dumps(result)

@@ -62,39 +62,79 @@ def query_aivm(args, report):
     return result
 
 
-def query_stack(args, report):
+def query_stack(args, report, *, guarded=True):
+    """Query the public infer-stack CLI, keeping credentials out of reports.
+
+    Ordinary setup uses the executable exactly as the operator would. Only
+    callers promising a strictly read-only inspection need the Python audit
+    wrapper; that wrapper is deliberately not a normal client dependency.
+    """
     executable = shutil.which('infer-stack')
     report['infer_stack_executable'] = executable
     if not executable:
         report['warnings'].append('infer-stack is not on PATH; run this recipe on the model host.')
         return None, None
-    interpreter = args.infer_stack_python or installed_python(executable)
-    if not interpreter:
-        report['warnings'].append('Cannot locate infer-stack Python environment; use --infer-stack-python. No unguarded CLI queries were run.')
-        return None, None
+    interpreter = args.infer_stack_python
+    if guarded:
+        interpreter = interpreter or installed_python(executable)
+        if not interpreter:
+            report['warnings'].append('Cannot locate infer-stack Python environment; use --infer-stack-python. No unguarded CLI queries were run.')
+            return None, None
+    prefix = [interpreter, '-B', executable] if interpreter else [executable]
     values = {}
+    statuses = {}
     for name in ('OPENAI_BASE_URL', 'LITELLM_PORT', 'LITELLM_MASTER_KEY'):
-        code, output = run([interpreter, '-B', str(HERE / 'stack_probe.py')],
-                           args.timeout, json.dumps([executable, name]))
+        if guarded:
+            code, output = run([interpreter, '-B', str(HERE / 'stack_probe.py')],
+                               args.timeout, json.dumps([executable, name]))
+        else:
+            code, output = run(prefix + ['env', name], args.timeout)
+        # Do not echo raw stdout/stderr: even failed env queries may contain
+        # credentials. Distinguish a failed command from invalid output.
         value = output.strip()
-        if code == 76:
-            report['warnings'].append('infer-stack env ' + name + ' attempted an operation blocked by the read-only guard; query result discarded.')
-            continue
-        if code == 0 and value and '\n' not in value:
+        if guarded and code == 76:
+            status = 'operation blocked by the read-only guard'
+        elif code == -1:
+            status = 'could not execute or timed out'
+        elif code != 0:
+            status = f'command failed (exit {code})'
+        elif not value:
+            status = 'empty value'
+        elif len(value.splitlines()) != 1:
+            status = 'multiple output lines'
+        else:
             values[name] = value
-        elif name != 'LITELLM_PORT':
-            report['warnings'].append('infer-stack env ' + name + ' did not return one value.')
+            status = 'ok'
+        statuses[name] = status
+        if status != 'ok' and (name != 'LITELLM_PORT' or (guarded and code == 76)):
+            report['warnings'].append(f'infer-stack env {name}: {status}.')
     url = values.get('OPENAI_BASE_URL')
     key = values.get('LITELLM_MASTER_KEY')
+    # The URL is authoritative; LITELLM_PORT is optional. Never include an
+    # arbitrary string returned for the port query in a shareable report.
+    reported_port = values.get('LITELLM_PORT')
+    if reported_port is not None:
+        try:
+            if not 1 <= int(reported_port) <= 65535:
+                raise ValueError
+        except ValueError:
+            reported_port = None
+            statuses['LITELLM_PORT'] = 'invalid port'
+            report['warnings'].append('infer-stack env LITELLM_PORT returned an invalid port; URL port takes precedence.')
     report['infer_stack'] = {'url': safe_url(url) if url else None,
-                             'port_query': values.get('LITELLM_PORT'),
-                             'key_available': bool(key)}
+                             'port_query': reported_port,
+                             'key_available': bool(key),
+                             'query_mode': 'read-only guard' if guarded else 'installed CLI',
+                             'query_status': statuses}
+    if not url:
+        # The previous generic invalid-URL warning obscured command failures.
+        return None, None
     try:
-        parsed = urlsplit(url or '')
+        parsed = urlsplit(url)
         if parsed.scheme not in ('http', 'https') or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
             raise ValueError('invalid gateway URL')
         port = parsed.port or (443 if parsed.scheme == 'https' else 80)
-        if values.get('LITELLM_PORT') and int(values['LITELLM_PORT']) != port:
+        if reported_port and int(reported_port) != port:
             report['warnings'].append('LITELLM_PORT disagrees with OPENAI_BASE_URL; URL port takes precedence.')
     except (ValueError, TypeError):
         report['warnings'].append('infer-stack returned an unsupported gateway URL/port; endpoint checks skipped.')
