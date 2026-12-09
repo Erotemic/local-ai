@@ -44,12 +44,18 @@ claude-local.sh
 If `~/.local/bin` is not on your PATH, use `~/.local/bin/claude-local.sh`. The
 launcher forwards arguments unchanged, preserves the working directory, and
 works with the usual Claude Code flags (`-p`, `--resume`, etc.). It supplies
-`--settings '{"showThinkingSummaries":true,"verbose":true}'` by default so
-reasoning returned by the local gateway is visible in interactive sessions.
-An explicit `--settings` argument replaces these defaults, for example
-`claude-local.sh --settings '{"showThinkingSummaries":false,"verbose":false}'`.
-The launcher does not write settings files or change the model's reasoning
-budget. The display still depends on the gateway and client version.
+`--settings '{"showThinkingSummaries":true,"verbose":true}'` and
+`--thinking-display summarized` by default. The latter requests visible
+thinking from the API; the settings enable its display in the terminal.
+Although the API calls this mode "summarized", the local gateway can return
+raw model reasoning in its thinking blocks. The launcher does not summarize
+that text itself. The completeness of what you see depends on the model,
+gateway translation and Claude Code renderer. The display flag was verified
+with Claude Code 2.1.339; older client releases may not support it.
+An explicit `--settings` or `--thinking-display` independently replaces the
+corresponding default. For example, `claude-local.sh --thinking-display omitted`
+requests no visible thinking text. The launcher does not write settings files
+or change the model's reasoning budget.
 Execute it; do not source it. No shell startup files are modified.
 
 To switch models, run the same setup command on the **host** with a different

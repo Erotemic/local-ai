@@ -95,32 +95,40 @@ def test_installed_launcher_passes_exact_model_limits_and_arguments(tmp_path, gu
     assert info['cwd'] == str(tmp_path)
     assert info['args'][0] == '--settings'
     assert json.loads(info['args'][1]) == {'showThinkingSummaries': True, 'verbose': True}
-    assert info['args'][2:] == ['--resume', 'session with spaces', '-p', 'read theorem']
+    assert info['args'][2:4] == ['--thinking-display', 'summarized']
+    assert info['args'][4:] == ['--resume', 'session with spaces', '-p', 'read theorem']
     assert not (tmp_path / 'DO-NOT-CREATE').exists()
     assert (previous / 'settings.json').read_text() == '{"preserve":true}'
     assert (pi / 'settings.json').read_text() == '{"unchanged":true}'
 
 
 
-@pytest.mark.parametrize('args, inject_defaults', [
-    ([], True),
-    (['--settings', '{"verbose":false}', '-p', 'hello'], False),
-    (['--settings=/tmp/settings with spaces.json', '-p', 'hello'], False),
-    (['--', '--settings'], True),
+@pytest.mark.parametrize('args, inject_settings, inject_thinking', [
+    ([], True, True),
+    (['--settings', '{"verbose":false}', '-p', 'hello'], False, True),
+    (['--settings=/tmp/settings with spaces.json', '-p', 'hello'], False, True),
+    (['--thinking-display', 'omitted', '-p', 'hello'], True, False),
+    (['--thinking-display=omitted', '-p', 'hello'], True, False),
+    (['--settings', '{"verbose":false}', '--thinking-display=omitted'], False, False),
+    (['--thinking-display', 'omitted', '--settings=/tmp/settings.json'], False, False),
+    (['--', '--settings', '--thinking-display'], True, True),
 ])
-def test_launcher_display_defaults_and_explicit_override(tmp_path, guest_probe, args, inject_defaults):
+def test_launcher_display_defaults_and_explicit_override(
+        tmp_path, guest_probe, args, inject_settings, inject_thinking):
     fake_claude(tmp_path)
     result = guest.apply(payload(), tmp_path)
     assert result['status'] == 'ok'
     proc = subprocess.run([result['launcher'], *args], cwd=tmp_path,
                           check=True, capture_output=True, text=True)
     actual = json.loads(proc.stdout)['args']
-    if inject_defaults:
+    if inject_settings:
         assert actual[0] == '--settings'
         assert json.loads(actual[1]) == {'showThinkingSummaries': True, 'verbose': True}
-        assert actual[2:] == args
-    else:
-        assert actual == args
+        actual = actual[2:]
+    if inject_thinking:
+        assert actual[:2] == ['--thinking-display', 'summarized']
+        actual = actual[2:]
+    assert actual == args
     assert not (tmp_path / '.claude-local/settings.json').exists()
 
 

@@ -68,18 +68,21 @@ def render_launcher(payload, home, executable):
     lines += ['export ' + name + '=' + shlex.quote(value) for name, value in env.items()]
     # Never change cwd, and forward ordinary CLI flags, prompts and --resume.
     # All values, including the token and executable path, are shell-quoted.
-    # Use the tested CLI settings without editing the user's settings files.
-    # An explicit --settings argument replaces the launcher defaults.
+    # Request visible reasoning from the API as well as displaying it in
+    # the terminal. Explicit CLI options override each default independently.
+    # Do not edit the user's settings files or change thinking budgets.
     settings = shlex.quote(json.dumps(DEFAULT_SETTINGS, separators=(',', ':')))
     lines += ['mkdir -p -- "$CLAUDE_CONFIG_DIR"',
               'defaults=(--settings ' + settings + ')',
+              'thinking_defaults=(--thinking-display summarized)',
               'for arg in "$@"; do',
               '    case "$arg" in',
               '        --) break ;;',
-              '        --settings|--settings=*) defaults=(); break ;;',
+              '        --settings|--settings=*) defaults=() ;;',
+              '        --thinking-display|--thinking-display=*) thinking_defaults=() ;;',
               '    esac',
               'done',
-              'exec ' + shlex.quote(str(executable)) + ' "${defaults[@]}" "$@"', '']
+              'exec ' + shlex.quote(str(executable)) + ' "${defaults[@]}" "${thinking_defaults[@]}" "$@"', '']
     return '\n'.join(lines).encode()
 
 

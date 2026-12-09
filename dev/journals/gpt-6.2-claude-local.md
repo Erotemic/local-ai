@@ -56,3 +56,15 @@ The user verified interactive reasoning display with Claude Code 2.1.339
 and the upgraded LiteLLM gateway. Supply the same settings in the managed
 launcher by default; an explicit `--settings` replaces them. Keep existing
 settings files untouched and cover argument forwarding in executable fixtures.
+
+## API thinking display default
+
+The toothbrush operator confirmed that the previous display settings were
+present in the generated launcher but thinking was not visible until adding
+`--thinking-display summarized` (Claude Code 2.1.339). The Anthropic default
+and adaptive-thinking requests returned reasoning through LiteLLM; explicit
+fixed-budget requests did not. Add the verified API display flag independently
+of the terminal settings, preserving explicit overrides for each and honoring
+the end-of-options separator. Do not alter thinking budgets or gateway
+routing. The flag requests the reasoning supplied by the gateway; it cannot
+guarantee raw reasoning fidelity if a provider summarizes or omits content.
