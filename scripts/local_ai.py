@@ -76,7 +76,7 @@ def render_template_with_existing(
     existing_path: Path,
     *,
     drop_keys: set[str] | None = None,
-    previous_defaults: dict[str, str] | None = None,
+    previous_defaults: dict[str, str | list[str]] | None = None,
 ) -> str:
     text = template_path.read_text()
     template_values = parse_env(template_path)
@@ -99,8 +99,10 @@ def render_template_with_existing(
                 if key in existing and not key.endswith("_CONFIG_VERSION"):
                     # During a schema upgrade, advance values that still match
                     # a previous recipe default. Preserve user-selected values.
-                    old_default = (previous_defaults or {}).get(key)
-                    if old_default is None or existing[key] != old_default:
+                    old_defaults = (previous_defaults or {}).get(key, [])
+                    if isinstance(old_defaults, str):
+                        old_defaults = [old_defaults]
+                    if existing[key] not in old_defaults:
                         prefix = "export " if stripped.startswith("export ") else ""
                         rendered.append(f"{prefix}{key}={existing[key]}")
                         continue
@@ -157,7 +159,7 @@ def install_env_from_template(
     force_edit: bool,
     accept_defaults: bool,
     drop_keys: set[str] | None = None,
-    previous_defaults: dict[str, str] | None = None,
+    previous_defaults: dict[str, str | list[str]] | None = None,
 ) -> None:
     if not template.is_file():
         raise LocalAIError(f"Missing configuration template: {template}")
@@ -714,10 +716,7 @@ def cmd_setup(args: argparse.Namespace) -> None:
         force_edit=args.edit or args.edit_service,
         accept_defaults=args.accept_defaults,
         drop_keys=redundant_shared_keys,
-        previous_defaults={
-            str(key): str(value)
-            for key, value in manifest.get("config", {}).get("previous_defaults", {}).items()
-        },
+        previous_defaults=manifest.get("config", {}).get("previous_defaults", {}),
     )
 
     env = effective_env(repo_root, service_dir, manifest)

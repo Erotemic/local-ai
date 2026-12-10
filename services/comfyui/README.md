@@ -1,9 +1,9 @@
 # ComfyUI service
 
 General local ComfyUI service. The service is not tied to one model family.
-MiniMax H3 video and MiniMax H3 Image are optional declared bundles rather
-than part of the service identity. The recipe pins ComfyUI v0.45.0 for native
-H3 Image support.
+MiniMax H3 video, MiniMax H3 Image, and Ideogram 4.6 are optional declared
+bundles rather than part of the service identity. The recipe pins ComfyUI
+v0.48.0 for native Ideogram 4.6 support.
 
 ## First use
 
@@ -40,6 +40,7 @@ Available now:
 ```text
 minimax-h3           (video)
 minimax-h3-image     (text-to-image and reference editing)
+ideogram-4.6         (INT8 text-to-image and precise editing, 24 GB GPU)
 sprite-sdxl          (SDXL base, sprite-refine baseline)
 sprite-sdxl-canny    (SDXL Canny ControlNet for sprite-refine)
 ```
@@ -68,6 +69,11 @@ For both, use `COMFYUI_MODEL_BUNDLES=minimax-h3,minimax-h3-image`. The image
 bundle reuses the video bundle's Qwen3-VL text encoder when available, without
 making the video bundle a dependency. Model-specific notes live in
 `docs/minimax-h3.md` and `docs/minimax-h3-image.md`.
+
+For Ideogram 4.6, first accept the gated model license and authenticate to
+Hugging Face, then run `./setup.sh --with-model ideogram-4.6`. See the
+[Ideogram 4.6 guide](docs/ideogram-4.6.md) for the 3090 configuration,
+workflows and verification.
 
 Low-level maintenance commands, after setup has initialized configuration:
 

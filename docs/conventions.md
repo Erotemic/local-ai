@@ -61,3 +61,7 @@ hard-coding a host device in the Dockerfile.
 An exploratory service may initially follow an upstream branch. Once a setup is
 relied on, set its `*_REF` variable to a release tag or commit so rebuilding the
 same Git revision recreates the same upstream source.
+
+When a service configuration schema advances, `[config.previous_defaults]`
+may list either a single previous value or an array of historical defaults
+for each setting. Setup advances matching values and preserves custom ones.

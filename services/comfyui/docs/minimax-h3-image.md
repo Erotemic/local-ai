@@ -64,8 +64,9 @@ To preview the paths and selected model list without downloading:
 
 ## Upgrading an existing ComfyUI installation
 
-The previous recipe pinned `COMFYUI_REF=v0.31.0`. The updated default is
-`v0.45.0`, whose native core includes the MiniMax H3 Image conditioning node.
+The MiniMax H3 Image recipe first moved from `v0.31.0` to `v0.45.0`. The
+current default is `v0.48.0`, which retains the native MiniMax H3 Image
+conditioning node and adds Ideogram 4.6.
 Running `./setup.sh` migrates the old default revision and image tag on a
 configuration-schema upgrade, then builds the updated image. Custom version
 pins are preserved; if you intentionally pinned an older revision, edit
@@ -73,7 +74,7 @@ pins are preserved; if you intentionally pinned an older revision, edit
 
 Your existing user workflows, custom nodes, inputs and outputs remain mounted
 under `COMFY_DATA_ROOT`. Custom nodes may need compatibility updates when moving
-from 0.31 to 0.45.
+from older versions to 0.48.
 
 ## Workflows
 

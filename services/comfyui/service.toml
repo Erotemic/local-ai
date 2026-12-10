@@ -27,8 +27,8 @@ required = [
 # Only replace these values when upgrading an old service config that still
 # uses the former recipe defaults. Explicit custom pins are preserved.
 [config.previous_defaults]
-COMFYUI_IMAGE = "local/comfyui:v0.31.0"
-COMFYUI_REF = "v0.31.0"
+COMFYUI_IMAGE = ["local/comfyui:v0.31.0", "local/comfyui:v0.45.0"]
+COMFYUI_REF = ["v0.31.0", "v0.45.0"]
 
 [defaults]
 COMFY_DATA_ROOT = "{LOCAL_AI_SERVICE_ROOT}/comfyui"
@@ -144,6 +144,28 @@ check_files = [
 # Its directory is already registered in extra_model_paths.yaml.
 [models.alternate_files]
 "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors" = "{HF_REPOS_ROOT}/Comfy-Org/MiniMax-H3/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"
+
+[[models]]
+name = "ideogram-4.6"
+label = "Ideogram 4.6 Dev INT8 ConvRot (24 GB GPU, native ComfyUI)"
+required = false
+source = "huggingface"
+source_label = "hf://ideogram-ai/Ideogram-4.6-dev-Comfy (gated; accept license first)"
+repository = "ideogram-ai/Ideogram-4.6-dev-Comfy"
+destination = "{HF_REPOS_ROOT}/ideogram-ai/Ideogram-4.6-dev-Comfy"
+container_path = "/models/hf/ideogram-ai/Ideogram-4.6-dev-Comfy"
+include = [
+  "diffusion_models/ideogram_4.6_int8_convrot.safetensors",
+  "text_encoders/qwen3vl_8b_int8_convrot.safetensors",
+  "vae/flux2-vae.safetensors",
+  "loras/qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors",
+]
+check_files = [
+  "diffusion_models/ideogram_4.6_int8_convrot.safetensors",
+  "text_encoders/qwen3vl_8b_int8_convrot.safetensors",
+  "vae/flux2-vae.safetensors",
+  "loras/qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors",
+]
 
 [[models]]
 name = "sprite-sdxl"

@@ -174,7 +174,7 @@ cd services/triposplat
 There is no separate download-before-setup step.
 
 ComfyUI itself has no required model bundle. The current recipe pins
-ComfyUI v0.45.0 for native MiniMax H3 Image support. Optional bundles are
+ComfyUI v0.48.0 for native Ideogram 4.6 and MiniMax H3 Image support. Optional bundles are
 selected in `services/comfyui/.env`:
 
 ```dotenv
@@ -190,6 +190,10 @@ or for one setup invocation:
 `minimax-h3` remains available for video. Both may be selected together, and
 the image bundle reuses the H3 video Qwen3-VL encoder if it is already present.
 See `services/comfyui/docs/minimax-h3-image.md` for files and workflows.
+
+For Ideogram 4.6 Dev on a 24 GB GPU, accept the gated model license, log in
+to Hugging Face, and run `./setup.sh --with-model ideogram-4.6` from
+`services/comfyui`. See the [Ideogram 4.6 guide](services/comfyui/docs/ideogram-4.6.md).
 
 TTS defaults to the qwentts 0.6B Q8 bundle and can additionally provision the
 1.7B talker:

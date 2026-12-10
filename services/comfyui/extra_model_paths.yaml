@@ -13,6 +13,13 @@ minimax_h3_image:
   text_encoders: text_encoders
   vae: vae
 
+ideogram_4_6:
+  base_path: /models/hf/ideogram-ai/Ideogram-4.6-dev-Comfy
+  diffusion_models: diffusion_models
+  text_encoders: text_encoders
+  vae: vae
+  loras: loras
+
 sprite_sdxl:
   base_path: /models/hf/stabilityai/stable-diffusion-xl-base-1.0
   checkpoints: .
